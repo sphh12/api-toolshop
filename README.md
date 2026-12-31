@@ -68,7 +68,13 @@ pytest tests/test_cart.py  # 장바구니 묶음만
 
 전체 실행이 정상이면 마지막 줄이 `28 passed, 4 xfailed`예요.
 
-GitHub Actions는 `main` 푸시와 풀 리퀘스트 때 자동으로 실행돼요. 직접 실행하려면 **Actions → Toolshop API 테스트 → Run workflow**를 누르세요. 실패한 테스트는 GitHub Actions에서만 한 번 더 시도해요.
+GitHub Actions는 **매일 한 번**, 그리고 `main` 푸시와 풀 리퀘스트 때 자동으로 실행돼요. 직접 실행하려면 **Actions → Toolshop API 테스트 → Run workflow**를 누르세요. 실패한 테스트는 GitHub Actions에서만 한 번 더 시도해요.
+
+매일 실행은 이렇게 동작해요.
+
+- 한국 시간 새벽 1시 17분으로 예약했어요. GitHub이 붐비면 몇 시간 늦게 시작하고, 드물게 건너뛰기도 해요.
+- 시각은 `.github/workflows/api-test.yml`의 `cron` 줄에서 바꿔요. 앞의 두 숫자가 분과 시예요(`17 1` → 1시 17분).
+- 저장소에 60일 동안 활동이 없으면 GitHub이 매일 실행을 꺼요. **Actions → Toolshop API 테스트**에서 **Enable workflow**를 누르면 다시 켜져요.
 
 ## 리포트 보는 법
 

@@ -5,6 +5,10 @@ on:
   push:
     branches: [main]
   pull_request:
+  # 매일 한 번(한국 시간 새벽 1시 17분). GitHub이 붐비면 몇 시간 늦게 시작해서, 아침에 결과를 볼 수 있게 일찍 잡았다
+  schedule:
+    - cron: "17 1 * * *"
+      timezone: "Asia/Seoul"
   # Actions 탭에서 수동 실행
   workflow_dispatch:
 
