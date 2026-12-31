@@ -1,0 +1,81 @@
+# Toolshop API 테스트 — 결과는 실행 화면(Summary)에 요약되고, 자세한 내용은 Allure 리포트로 올라간다
+name: "Toolshop API 테스트"
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  # Actions 탭에서 수동 실행
+  workflow_dispatch:
+
+# 여럿이 쓰는 서버라서 한 번에 하나만 실행하고, 겹친 실행은 취소하지 않고 순서대로 기다린다
+concurrency:
+  group: api-test
+  queue: max
+
+# 저장소를 읽기만 한다
+permissions:
+  contents: read
+
+jobs:
+  api-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - uses: actions/checkout@v7
+
+      # 서버가 내려갔으면 테스트를 시작하지 않는다
+      - name: 대상 서버 접속 확인
+        run: curl --fail --silent --show-error --max-time 20 --retry 2 https://api.practicesoftwaretesting.com/status
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: pyproject.toml
+
+      - name: 의존성 설치
+        run: pip install -e .
+
+      # 재시도는 여기에서만 켠다. 재시도로 통과한 시나리오는 요약에 따로 보인다
+      - name: 테스트 실행
+        id: test
+        # 서버가 응답을 멈추면 모두 실패하기까지 약 16분이 걸린다. 리포트와 요약을 만들 시간이 남게 잡 제한보다 짧게 둔다
+        timeout-minutes: 20
+        run: pytest --reruns 1 --alluredir=allure-results
+
+      # Allure 3 는 Node 22.18 이상이 필요하다
+      - uses: actions/setup-node@v7
+        if: ${{ !cancelled() && hashFiles('allure-results/**') != '' }}
+        continue-on-error: true
+        with:
+          node-version: "22"
+
+      # 리포트를 못 만들어도 테스트 결과는 바꾸지 않는다
+      - name: Allure 리포트 만들기
+        if: ${{ !cancelled() && hashFiles('allure-results/**') != '' }}
+        continue-on-error: true
+        run: npx --yes allure@3.34.1 generate allure-results -c .github/allure/allurerc.mjs -o allure-report --report-name "Toolshop API 테스트"
+
+      # archive: false — 압축하지 않고 올려서 요약의 링크로 바로 열 수 있게 한다.
+      # 못 올려도 테스트 결과는 바꾸지 않는다(요약에서 링크만 빠진다)
+      - name: 리포트 올리기
+        id: upload
+        if: ${{ !cancelled() && hashFiles('allure-report/index.html') != '' }}
+        continue-on-error: true
+        uses: actions/upload-artifact@v7
+        with:
+          path: allure-report/index.html
+          archive: false
+          overwrite: true # 같은 실행을 다시 돌려도 이름이 겹쳐 실패하지 않게
+          retention-days: 30
+
+      - name: 결과 요약
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        run: >-
+          python3 .github/scripts/summary.py allure-results
+          --test-outcome "${{ steps.test.outcome }}"
+          --report-url "${{ steps.upload.outputs.artifact-url }}"
+          >> "$GITHUB_STEP_SUMMARY"

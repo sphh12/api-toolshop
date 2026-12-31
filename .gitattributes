@@ -1,0 +1,4 @@
+# 저장소에는 LF 로 저장한다 (Windows 에서 CRLF 로 바뀌면 리눅스 러너에서 문제가 생길 수 있다)
+* text=auto
+*.py text eol=lf
+*.yml text eol=lf

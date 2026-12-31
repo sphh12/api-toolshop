@@ -1,0 +1,41 @@
+[project]
+name = "api-toolshop"
+version = "1.0.0"
+description = "Toolshop API 테스트 자동화 (pytest + requests, GitHub Actions)"
+requires-python = ">=3.10"
+dependencies = [
+    "requests>=2.32",
+    "pytest>=8.4",
+    "pytest-rerunfailures>=14", # 실패 재시도 (--reruns, GitHub Actions 에서만 쓴다)
+    "allure-pytest>=2.13",      # Allure 리포트 (--alluredir)
+]
+
+[project.optional-dependencies]
+dev = ["ruff>=0.6"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+# 프로젝트 루트를 import 경로에 넣어 `from src.…` 로 부른다
+pythonpath = ["."]
+# --tb=short: 기본 형식은 테스트가 받은 값(토큰 등)을 그대로 찍는다. 짧은 형식은 코드 줄만 보여 준다
+addopts = "-ra --strict-markers --tb=short"
+# 알려진 문제가 고쳐지면 실패로 알려 준다
+xfail_strict = true
+# 긴 값은 tests/conftest.py 에서 줄인다. pytest 가 또 자르면 마지막의 단서가 사라진다
+truncation_limit_lines = 0
+truncation_limit_chars = 0
+
+[tool.ruff]
+line-length = 120
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "W", "F", "I", "UP", "B"]
+
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+# 테스트 전용 프로젝트 — 배포 패키지가 아니므로 자동 패키지 탐색을 끈다
+py-modules = []

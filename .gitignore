@@ -1,0 +1,24 @@
+# 가상환경
+.venv/
+venv/
+
+# 파이썬 캐시/빌드 산출물
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+
+# 테스트 산출물
+allure-results/
+allure-report/
+
+# 시크릿 — 절대 커밋 금지
+.env
+.env.*
+!.env.example
+
+# 로그 / OS
+*.log
+.DS_Store
+Thumbs.db
