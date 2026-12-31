@@ -12,14 +12,25 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import sys
 from pathlib import Path
 from typing import NamedTuple
 
 KNOWN_ISSUE = "알려진 문제"
+FAILURE_EXAMPLE = "실패 예시"
 # 화면에 보이는 순서. 새 묶음이나 유형을 만들면 여기에 더한다(빠뜨리면 맨 아래에 붙는다)
-GROUP_ORDER = ["회원 · 로그인", "상품", "장바구니", "주문", "권한", "실수를 바로잡는 흐름", KNOWN_ISSUE]
+GROUP_ORDER = [
+    "회원 · 로그인",
+    "상품",
+    "장바구니",
+    "주문",
+    "권한",
+    "실수를 바로잡는 흐름",
+    FAILURE_EXAMPLE,
+    KNOWN_ISSUE,
+]
 TYPE_ORDER = ["정상 흐름", "막혀야 하는 요청", "실수를 바로잡는 흐름", KNOWN_ISSUE]
 
 FAILED_STATUSES = ("failed", "broken")
@@ -78,7 +89,8 @@ class Scenario:
     @property
     def command(self) -> str:
         test_id = self.title.split()[0].lower().replace("-", "_")  # ORDER-01 → order_01
-        return f"`pytest -k {test_id}`"
+        option = "--failure-examples " if self.group == FAILURE_EXAMPLE else ""
+        return f"`pytest {option}-k {test_id}`"
 
 
 # ── 결과 파일 읽기 ──────────────────────────────
@@ -170,6 +182,19 @@ def stopped_step(result: dict, containers: list[dict]) -> str:
     return "단계 밖의 테스트 코드"
 
 
+def code_place(result: dict) -> str:
+    """멈춘 테스트 코드의 파일과 줄. GitHub Actions 에서는 누르면 그 줄이 열린다."""
+    trace = (result.get("statusDetails") or {}).get("trace") or ""
+    places = re.findall(r"^(tests[\\/][\w\\/]+\.py):(\d+): ", trace, flags=re.MULTILINE)
+    if not places:
+        return ""
+    path, line = places[-1][0].replace("\\", "/"), places[-1][1]
+    repository, commit = os.environ.get("GITHUB_REPOSITORY"), os.environ.get("GITHUB_SHA")
+    if not repository or not commit:
+        return f"`{path}:{line}`"
+    return f"[`{path}:{line}`](https://github.com/{repository}/blob/{commit}/{path}#L{line})"
+
+
 def answers(result: dict) -> str:
     """단계에서 받은 응답. 예: POST /invoices → 422 (0.91초)"""
     names = [item["name"] for step in result.get("steps", []) for item in step.get("attachments", [])]
@@ -251,10 +276,13 @@ def passed_list(passed: list[Scenario]) -> list[str]:
 def failure_details(item: Scenario, containers: list[dict]) -> list[str]:
     lines = [f"**{item.title}** (중요도 {item.importance})", "", f"- 분류: {item.kind.name}"]
     lines.append(f"- 할 일: {item.kind.todo}")
-    if item.kind == ISSUE_FIXED:
-        lines.append(f"- 받은 응답: {answers(item.shown)}")
-    else:
+    if item.kind != ISSUE_FIXED:
         lines.append(f"- 멈춘 단계: **{stopped_step(item.shown, containers)}**")
+        if place := code_place(item.shown):
+            lines.append(f"- 코드 위치: {place}")
+    # 값만 비교한 실패는 메시지에 요청이 없다. 어떤 요청의 결과인지 여기에서 보여 준다
+    if not message_line(item.shown, "요청") and (received := answers(item.shown)):
+        lines.append(f"- 받은 응답: {received}")
     lines += [f"- 다시 실행: {item.command}", "", *message_block(item.shown)]
 
     # 시도마다 분류가 다르면 나머지 시도도 보여 준다

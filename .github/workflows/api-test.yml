@@ -1,5 +1,7 @@
 # Toolshop API 테스트 — 결과는 실행 화면(Summary)에 요약되고, 자세한 내용은 Allure 리포트로 올라간다
 name: "Toolshop API 테스트"
+# 실패 예시를 넣은 실행은 목록에서 바로 구분되게 이름을 바꾼다. 빈 값이면 평소 이름을 쓴다
+run-name: "${{ inputs.failure_examples && '실패 예시 포함 (일부러 실패)' || '' }}"
 
 on:
   push:
@@ -11,6 +13,11 @@ on:
       timezone: "Asia/Seoul"
   # Actions 탭에서 수동 실행
   workflow_dispatch:
+    inputs:
+      failure_examples:
+        description: "실패 예시 포함 (일부러 실패하는 연습용 테스트 3개)"
+        type: boolean
+        default: false
 
 # 여럿이 쓰는 서버라서 한 번에 하나만 실행하고, 겹친 실행은 취소하지 않고 순서대로 기다린다
 concurrency:
@@ -47,7 +54,7 @@ jobs:
         id: test
         # 서버가 응답을 멈추면 모두 실패하기까지 약 16분이 걸린다. 리포트와 요약을 만들 시간이 남게 잡 제한보다 짧게 둔다
         timeout-minutes: 20
-        run: pytest --reruns 1 --alluredir=allure-results
+        run: pytest --reruns 1 --alluredir=allure-results ${{ inputs.failure_examples && '--failure-examples' || '' }}
 
       # Allure 3 는 Node 22.18 이상이 필요하다
       - uses: actions/setup-node@v7

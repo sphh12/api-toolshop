@@ -20,6 +20,17 @@ from src.sample_data import new_order, new_user
 from src.toolshop_api import ToolshopApi
 
 
+def pytest_addoption(parser: pytest.Parser) -> None:
+    parser.addoption("--failure-examples", action="store_true", help="일부러 실패하는 예시도 함께 실행한다")
+
+
+def pytest_ignore_collect(collection_path: Path, config: pytest.Config) -> bool | None:
+    """--failure-examples 를 붙이지 않으면 실패 예시를 실행 목록에 넣지 않는다."""
+    if collection_path.name == "test_failure_examples.py" and not config.getoption("failure_examples"):
+        return True
+    return None  # 나머지 파일은 pytest 가 정한다
+
+
 def pytest_assertrepr_compare(op: str, left: object, right: object) -> list[str]:
     """assert 가 틀리면 기대값과 실제값을 한국어로 보여 준다. `assert 실제값 == 기대값` 순서로 쓴다."""
     expected, actual = f"{op} {right!r}", repr(left)

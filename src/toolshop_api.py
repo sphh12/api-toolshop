@@ -14,6 +14,7 @@ from requests import Response
 
 from src.report import (
     CLUE_NO_ANSWER,
+    CLUE_NO_CONNECTION,
     CLUE_SERVER_ERROR,
     MAX_ATTACHMENT_LENGTH,
     attach_call,
@@ -55,9 +56,10 @@ class ToolshopApi:
             reason = f"응답 없음 ({type(error).__name__})"
             print(f"[API] {method} {path} → {reason}")
             attach_call(f"{method} {path} → 응답 없음", answer=f"오류: {error}", **call)
+            # 주소가 틀려도 응답이 없으므로 전체 주소를 보여 준다.
             # from None: 접속 라이브러리 안쪽의 긴 오류 기록을 빼고 이 메시지만 보여 준다
             raise ServerProblem(
-                f"{SERVER_PROBLEM_TITLE}\n  실제: {reason}\n  요청: {method} {path}\n  단서: {CLUE_NO_ANSWER}"
+                f"{SERVER_PROBLEM_TITLE}\n  실제: {reason}\n  요청: {method} {url}\n  단서: {CLUE_NO_CONNECTION}"
             ) from None
 
         status = response.status_code

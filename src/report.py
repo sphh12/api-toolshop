@@ -23,6 +23,9 @@ MAX_MESSAGE_LENGTH = 300
 MAX_ATTACHMENT_LENGTH = 3000
 
 CLUE_NO_ANSWER = "서버가 잠시 응답하지 못했어요. 다른 시나리오도 함께 실패했는지 보세요."
+CLUE_NO_CONNECTION = (
+    "서버에서 답을 받지 못했어요. 이 시나리오만 실패했다면 요청 주소를, 여럿이 실패했다면 서버가 내려갔는지 보세요."
+)
 CLUE_SERVER_ERROR = "서버가 이 요청을 처리하다 오류를 냈거나 중간에서 막혔어요."
 CLUE_JUST_RESET = (
     "방금 정각이 지나 서버가 초기화됐을 수 있어요. 몇 분 뒤에도 같으면 서버 동작이 바뀌었거나 기대값이 틀린 거예요."
