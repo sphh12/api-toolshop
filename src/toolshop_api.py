@@ -39,7 +39,16 @@ class ToolshopApi:
         self.session = requests.Session()
         self.session.headers["Accept"] = "application/json"
 
-    def _request(self, method: str, path: str, *, body: dict | None = None, token: str | None = None) -> Response:
+    def _request(
+        self,
+        method: str,
+        path: str,
+        *,
+        body: dict | None = None,
+        token: str | None = None,
+        notice_only: bool = False,
+    ) -> Response:
+        """notice_only: 거절 안내만 와야 하는 요청. 다른 내용이 오면 리포트에 남기지 않는다."""
         url = BASE_URL + path
         headers = {"Authorization": f"Bearer {token}"} if token else {}
         call = {
@@ -62,6 +71,7 @@ class ToolshopApi:
                 f"{SERVER_PROBLEM_TITLE}\n  실제: {reason}\n  요청: {method} {url}\n  단서: {CLUE_NO_CONNECTION}"
             ) from None
 
+        response.notice_only = notice_only
         status = response.status_code
         name = f"{method} {path} → {status} ({response.elapsed.total_seconds():.2f}초)"
         print(f"[API] {hide_secrets(name)}")
@@ -138,12 +148,13 @@ class ToolshopApi:
         return self._request("PUT", f"/invoices/{order_id}/status", body={"status": status}, token=token)
 
     # 관리자만 쓸 수 있는 기능 (고객이 부르면 막혀야 한다)
+    # 막히지 않으면 다른 회원의 정보가 온다. 리포트가 공개되므로 조회에는 notice_only 를 붙인다
 
     def get_all_users(self, token: str) -> Response:
-        return self._request("GET", "/users", token=token)
+        return self._request("GET", "/users", token=token, notice_only=True)
 
     def get_sales_report(self, token: str) -> Response:
-        return self._request("GET", "/reports/total-sales-per-country", token=token)
+        return self._request("GET", "/reports/total-sales-per-country", token=token, notice_only=True)
 
     def delete_missing_product(self, token: str) -> Response:
         """여러 사람이 쓰는 서버라서 실제 상품을 지우지 않게 없는 번호(none)로 고정한다."""

@@ -127,6 +127,8 @@ npx --yes allure@3.34.1 generate allure-results -c .github/allure/allurerc.mjs -
 
 비밀번호와 토큰은 `****`로 가려져 있어요. `curl` 명령을 쓸 때는 `****`와 `$TOKEN` 자리에 직접 만든 회원의 비밀번호와 로그인해서 받은 토큰을 넣으세요.
 
+ACCESS-03은 응답이 "남기지 않았어요"로 나올 때가 있어요. 서버가 거절하지 않고 다른 내용을 보냈다는 뜻이에요. 다른 회원의 정보일 수 있고 리포트는 누구나 볼 수 있어서 상태 코드만 남겨요. 내용을 봐야 하면 Allure의 `curl` 명령을 내 컴퓨터에서 실행하세요.
+
 ## 실패 예시로 연습하기
 
 평소에는 모두 통과해서 실패 화면을 볼 일이 드물어요. 일부러 실수를 하나씩 넣은 테스트 3개로 원인을 찾고 고치는 연습을 할 수 있어요. 매일 실행과 기본 `pytest`에는 들어가지 않아요.
@@ -176,6 +178,7 @@ npx --yes allure@3.34.1 generate allure-results -c .github/allure/allurerc.mjs -
 - 상태 코드는 `expect_status`로 확인해요. 응답 값은 `expect_value(response, "message")`로 꺼내 `assert 실제값 == 기대값, "한국어 설명"`으로 비교해요. 목록은 `"cart_items[].quantity"`처럼 적으면 값만 모아 줘요.
 - 로그인 응답은 통째로 비교하지 말고 필요한 값만 변수로 꺼내요. 비교가 틀리면 그 값이 기록에 남아요.
 - 토큰을 넘기는 호출은 `assert` 줄에 바로 쓰지 말고 `response = …`로 먼저 받아요. 실패 기록에 토큰이 그대로 남을 수 있어요.
+- 막히지 않으면 다른 회원의 정보가 오는 조회를 더할 때는 `src/toolshop_api.py`의 호출에 `notice_only=True`를 붙여요. 거절 안내가 아닌 응답은 리포트에 남지 않아요.
 
 ## 고쳐진 알려진 문제를 옮기는 법
 
@@ -196,7 +199,7 @@ npx --yes allure@3.34.1 generate allure-results -c .github/allure/allurerc.mjs -
 │   ├── toolshop_api.py          API 호출을 모은 클래스
 │   ├── sample_data.py           회원 · 주문 · 카드 데이터
 │   ├── checks.py                상태 코드와 응답 값을 확인하는 함수
-│   └── report.py                실패 메시지와 Allure 첨부 글, 비밀번호 · 토큰 가리기
+│   └── report.py                실패 메시지와 Allure 첨부 글, 비밀번호 · 토큰 · 회원 정보 가리기
 ├── tests/
 │   ├── conftest.py              준비 작업(회원, 장바구니 등)
 │   ├── test_….py                묶음별 시나리오

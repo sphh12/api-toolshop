@@ -1,6 +1,7 @@
 """요청과 응답을 사람이 읽을 글로 바꾼다. 실패 메시지와 Allure 첨부가 이 글을 쓴다.
 
-비밀번호와 토큰은 여기에서 **** 로 가린다. 응답을 그대로 찍지 말고 이 파일의 함수를 쓴다.
+비밀번호와 토큰은 여기에서 **** 로 가리고, 다른 회원의 정보일 수 있는 응답은 내용을 남기지 않는다.
+응답을 그대로 찍지 말고 이 파일의 함수를 쓴다.
 """
 
 from __future__ import annotations
@@ -18,6 +19,8 @@ SECRET_FIELD = re.compile(r'("(?:password|access_token)":\s*)"[^"]*"')
 # 값의 모양으로도 가린다: 토큰(eyJ…), 테스트가 만든 비밀번호(Secret!…).
 # 응답이 잘리거나 항목 이름이 바뀌어도 남지 않는다
 SECRET_VALUE = re.compile(r"eyJ[\w.-]+|Secret!\w+")
+
+HIDDEN_BODY = "(거절 안내가 아닌 내용이 왔어요. 다른 회원의 정보일 수 있어 남기지 않았어요)"
 
 MAX_MESSAGE_LENGTH = 300
 MAX_ATTACHMENT_LENGTH = 3000
@@ -54,7 +57,29 @@ def has_normal_body(response: Response) -> bool:
     return True
 
 
+def has_only_notice(response: Response) -> bool:
+    """본문이 없거나 안내 문구 하나뿐인가. 예: {"message": "Forbidden"}"""
+    if not response.content:
+        return True
+    try:
+        body = response.json()
+    except ValueError:
+        return False
+    return isinstance(body, dict) and list(body) == ["message"] and isinstance(body["message"], str)
+
+
+def must_hide(response: Response) -> bool:
+    """다른 회원의 정보일 수 있어 남기면 안 되는 응답인가.
+
+    notice_only 는 ToolshopApi 가 관리자용 조회의 응답에 붙인다.
+    403 으로 거절하면서 정보를 함께 보낼 수도 있어서 상태 코드가 아니라 본문을 보고 정한다.
+    """
+    return getattr(response, "notice_only", False) and not has_only_notice(response)
+
+
 def response_text(response: Response, indent: int | None = None) -> str:
+    if must_hide(response):
+        return HIDDEN_BODY
     try:
         text = json.dumps(response.json(), ensure_ascii=False, indent=indent)
     except ValueError:

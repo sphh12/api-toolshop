@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from requests import Response
 
-from src.report import failure_text, find_clue
+from src.report import failure_text, find_clue, must_hide
 
 
 class PreparationProblem(Exception):
@@ -58,6 +58,11 @@ def _status_text(response: Response, expected: str, description: str, clue: str)
 
 def _value(response: Response, path: str, error_type: type[Exception]):
     __tracebackhide__ = True
+    if must_hide(response):  # 값을 돌려주면 비교가 틀렸을 때 실패 메시지에 찍힌다
+        title = "거절 안내가 아닌 내용이 함께 왔어요"
+        raise error_type(
+            failure_text(title, response, find_clue(), expected="안내 문구만 있음", actual="다른 내용이 있음")
+        )
     try:
         return _find(response.json(), path)
     except LookupError as missing:
