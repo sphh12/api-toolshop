@@ -1,7 +1,13 @@
 # Toolshop API 테스트 — 결과는 실행 화면(Summary)에 요약되고, 자세한 내용은 Allure 리포트로 올라간다
 name: "Toolshop API 테스트"
-# 실패 예시를 넣은 실행은 목록에서 바로 구분되게 이름을 바꾼다. 빈 값이면 평소 이름을 쓴다
-run-name: "${{ inputs.failure_examples && '실패 예시 포함 (일부러 실패)' || '' }}"
+# 실행 목록에서 왜 실행됐는지 바로 구분되게 한다. 시작할 때 정해져서 테스트 결과는 넣을 수 없다.
+# 글자를 자르는 함수가 없어 짧은 커밋 번호도 넣을 수 없다. 커밋 번호는 실행 요약의 제목 아래에 나온다
+run-name: >-
+  ${{ inputs.failure_examples && '[연습] 일부러 실패'
+  || github.event_name == 'schedule' && '[매일] 정기 점검'
+  || github.event_name == 'push' && '[푸시] 변경 확인'
+  || github.event_name == 'pull_request' && '[PR] 변경 확인'
+  || '[수동] 직접 실행' }}
 
 on:
   push:

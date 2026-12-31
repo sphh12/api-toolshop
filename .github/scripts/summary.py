@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """allure-results 폴더를 읽어 GitHub Actions 실행 화면에 보여 줄 요약(Markdown)을 출력한다.
 
-순서: 결론 한 줄 → 묶음별 표 → 실패 → 재시도 후 통과 → 알려진 문제 → 상세 리포트 링크. 없는 항목은 생략한다.
+순서: 결론 한 줄 → 커밋 번호 → 묶음별 표 → 실패 → 재시도 후 통과 → 알려진 문제 → 상세 리포트 링크. 없는 항목은 생략한다.
 표준 라이브러리만 쓴다. 내 컴퓨터에서도 볼 수 있다:
 
     pytest --alluredir=allure-results --clean-alluredir
@@ -250,6 +250,15 @@ def conclusion(scenarios: list[Scenario], planned: int | None, test_outcome: str
     return f"❌ {len(failed)}개 실패 {passed_text}{known_text}", f"실패 분류: {kinds_text}"
 
 
+def heading(title: str) -> list[str]:
+    """제목과, 어떤 코드로 실행했는지 알려 주는 커밋 번호. 내 컴퓨터에서는 커밋 번호를 뺀다."""
+    lines = [f"## {title}", ""]
+    repository, commit = os.environ.get("GITHUB_REPOSITORY"), os.environ.get("GITHUB_SHA")
+    if repository and commit:
+        lines += [f"커밋 [`{commit[:7]}`](https://github.com/{repository}/commit/{commit})", ""]
+    return lines
+
+
 def by_type(scenarios: list[Scenario]) -> list[tuple[str, list[Scenario]]]:
     names = sorted({item.type for item in scenarios}, key=lambda name: position(name, TYPE_ORDER))
     return [(name, [item for item in scenarios if item.type == name]) for name in names]
@@ -337,11 +346,11 @@ def make_summary(folder: Path, test_outcome: str, report_url: str) -> str:
     containers = read_json_files(folder, "*-container.json")
     planned = read_planned_count(folder)
     if not scenarios and not planned:
-        return (
-            "## ⚠️ 테스트 시작 실패\n\n"
+        advice = (
             "「대상 서버 접속 확인」 단계가 실패했다면 서버가 내려갔거나 접속이 막힌 거예요. "
             "그 단계가 성공했다면 실패한 단계의 로그를 보세요."
         )
+        return "\n".join([*heading("⚠️ 테스트 시작 실패"), advice])
 
     passed = [item for item in scenarios if item.passed]
     failed = [item for item in scenarios if item.failed]
@@ -355,7 +364,7 @@ def make_summary(folder: Path, test_outcome: str, report_url: str) -> str:
     title, detail = conclusion(scenarios, planned, test_outcome)
     timed = [result for item in scenarios for result in item.tries] + containers
     took = f" ({run_time(timed)})" if timed else ""
-    lines = [f"## {title}", "", (detail + took).strip(), ""]
+    lines = [*heading(title), (detail + took).strip(), ""]
     if passed or failed:
         lines += group_table([item for item in scenarios if item.passed or item.failed])
     if passed and title.startswith("✅"):
