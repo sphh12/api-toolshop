@@ -47,8 +47,13 @@ class ToolshopApi:
         body: dict | None = None,
         token: str | None = None,
         notice_only: bool = False,
+        total_only: bool = False,
     ) -> Response:
-        """notice_only: 거절 안내만 와야 하는 요청. 다른 내용이 오면 리포트에 남기지 않는다."""
+        """리포트가 공개되므로 다른 회원의 정보가 올 수 있는 응답은 내용을 남기지 않는다.
+
+        notice_only: 거절 안내만 와야 하는 요청. 다른 내용이 오면 상태 코드만 남긴다.
+        total_only: 회원마다 다른 목록. 전체 개수만 남긴다.
+        """
         url = BASE_URL + path
         headers = {"Authorization": f"Bearer {token}"} if token else {}
         call = {
@@ -72,6 +77,7 @@ class ToolshopApi:
             ) from None
 
         response.notice_only = notice_only
+        response.total_only = total_only
         status = response.status_code
         name = f"{method} {path} → {status} ({response.elapsed.total_seconds():.2f}초)"
         print(f"[API] {hide_secrets(name)}")
@@ -95,7 +101,8 @@ class ToolshopApi:
         return self._request("POST", "/users/login", body={"email": email, "password": password})
 
     def get_my_info(self, token: str | None = None) -> Response:
-        return self._request("GET", "/users/me", token=token)
+        # 토큰이 없으면 거절되어야 한다
+        return self._request("GET", "/users/me", token=token, notice_only=token is None)
 
     # 상품
 
@@ -142,13 +149,13 @@ class ToolshopApi:
         return self._request("GET", f"/invoices/{order_id}", token=token)
 
     def get_my_orders(self, token: str) -> Response:
-        return self._request("GET", "/invoices", token=token)
+        return self._request("GET", "/invoices", token=token, total_only=True)
 
     def change_order_status(self, order_id: str, status: str, token: str) -> Response:
         return self._request("PUT", f"/invoices/{order_id}/status", body={"status": status}, token=token)
 
     # 관리자만 쓸 수 있는 기능 (고객이 부르면 막혀야 한다)
-    # 막히지 않으면 다른 회원의 정보가 온다. 리포트가 공개되므로 조회에는 notice_only 를 붙인다
+    # 막히지 않으면 다른 회원의 정보가 오므로 조회에는 notice_only 를 붙인다
 
     def get_all_users(self, token: str) -> Response:
         return self._request("GET", "/users", token=token, notice_only=True)

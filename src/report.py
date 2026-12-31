@@ -71,15 +71,29 @@ def has_only_notice(response: Response) -> bool:
 def must_hide(response: Response) -> bool:
     """다른 회원의 정보일 수 있어 남기면 안 되는 응답인가.
 
-    notice_only 는 ToolshopApi 가 관리자용 조회의 응답에 붙인다.
+    notice_only 는 ToolshopApi 가 거절되어야 하는 조회의 응답에 붙인다.
     403 으로 거절하면서 정보를 함께 보낼 수도 있어서 상태 코드가 아니라 본문을 보고 정한다.
     """
     return getattr(response, "notice_only", False) and not has_only_notice(response)
 
 
+def total_text(response: Response) -> str:
+    """목록 응답에서 전체 개수(total)만 남긴다."""
+    try:
+        body = response.json()
+    except ValueError:
+        body = None
+    total = body.get("total") if isinstance(body, dict) else None
+    count = f"total은 {total}" if isinstance(total, int) else "숫자로 된 total이 없음"
+    return f"({count}. 다른 회원의 정보가 섞였을 수 있어 목록은 남기지 않았어요)"
+
+
 def response_text(response: Response, indent: int | None = None) -> str:
     if must_hide(response):
         return HIDDEN_BODY
+    # total_only 는 ToolshopApi 가 회원마다 다른 목록의 응답에 붙인다. 오류 안내는 그대로 보여 준다
+    if getattr(response, "total_only", False) and not has_only_notice(response):
+        return total_text(response)
     try:
         text = json.dumps(response.json(), ensure_ascii=False, indent=indent)
     except ValueError:
