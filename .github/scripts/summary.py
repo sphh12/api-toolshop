@@ -212,41 +212,42 @@ def run_time(items: list[dict]) -> str:
 
 
 def conclusion(scenarios: list[Scenario], planned: int | None, test_outcome: str) -> tuple[str, str]:
-    """결론 한 줄과 설명 한 줄."""
+    """제목과 설명 한 줄. 제목의 통과 수는 묶음별 표의 합계와 같다."""
     passed = [item for item in scenarios if item.passed]
     failed = [item for item in scenarios if item.failed]
-    known_count = len(scenarios) - len(passed) - len(failed)
-    known_text = f" 알려진 문제 {known_count}개는 아직 그대로예요." if known_count else ""
+    counted = len(passed) + len(failed)
+    known_count = len(scenarios) - counted
+    # 실패로 세지 않지만 서버의 결함이라서 제목에서도 보이게 한다
+    known_text = f" · 알려진 문제 {known_count}" if known_count else ""
     kind_counts = [(kind, sum(item.kind == kind for item in failed)) for kind in KIND_ORDER]
     kinds_text = " · ".join(f"{kind.short_name} {count}" for kind, count in kind_counts if count)
-    failed_text = f", {len(failed)}개 실패: {kinds_text}." if failed else "."
 
     not_run = planned - len(scenarios) if planned else 0
     if not_run > 0 or (test_outcome == "failure" and not failed):
-        not_run_text = f"시나리오 {planned}개 중 {not_run}개는 끝까지 실행하지 못했어요. " if not_run > 0 else ""
-        done_text = f"끝난 {len(scenarios)}개 중 {len(passed)}개 통과{failed_text}{known_text} " if scenarios else ""
-        return "⚠️ 테스트가 중간에 멈췄어요", f"{not_run_text}{done_text}「테스트 실행」 단계의 로그를 보세요."
+        run_text = f" ({len(scenarios)}/{planned} 실행)" if not_run > 0 else ""
+        failed_text = f", {len(failed)}개 실패: {kinds_text}" if failed else ""
+        known_done = f", 알려진 문제 {known_count}개" if known_count else ""
+        done_text = f"끝난 {len(scenarios)}개는 {len(passed)}개 통과{failed_text}{known_done}. " if scenarios else ""
+        return f"⚠️ 테스트 중단{run_text}", f"{done_text}「테스트 실행」 단계의 로그를 보세요."
+    if not counted:  # 알려진 문제만 골라 실행했을 때
+        return f"✅ 실패 없음{known_text}", ""
     if not failed:
         retried_count = sum(bool(item.failed_tries) for item in passed)
-        retry_text = f" (재시도 후 통과 {retried_count}개)" if retried_count else ""
+        retry_text = f" · 재시도 후 통과 {retried_count}" if retried_count else ""
         types_text = ", ".join(f"{name} {len(items)}개" for name, items in by_type(passed))
-        passed_text = f"{types_text}가 모두 기대대로 동작했어요." if passed else ""
-        return f"✅ 모두 통과했어요{retry_text}", f"{passed_text}{known_text}".strip()
+        return f"✅ 전체 통과 ({len(passed)}/{counted}){retry_text}{known_text}", types_text
+    passed_text = f"({len(passed)}/{counted} 통과)"
     if all(item.kind == SERVER_PROBLEM for item in scenarios):
         return (
-            "❌ 서버 문제로 확인하지 못했어요",
-            f"실행한 {len(failed)}개가 모두 서버 문제로 멈췄어요. "
-            "몇 분 뒤 다시 실행하고, 그래도 같으면 서버 결함일 수 있어요.",
+            f"❌ 서버 문제로 확인 불가 {passed_text}",
+            "모두 서버 문제로 멈췄어요. 몇 분 뒤 다시 실행하고, 그래도 같으면 서버 결함일 수 있어요.",
         )
     if all(item.kind == ISSUE_FIXED for item in failed):
         return (
-            f"❌ 알려진 문제 {len(failed)}개가 고쳐진 것 같아요",
-            f"그 밖의 시나리오 {len(passed)}개는 모두 기대대로 동작했어요.{known_text}",
+            f"❌ 알려진 문제 {len(failed)}개 고쳐진 듯 {passed_text}{known_text}",
+            "새로 생긴 실패는 없어요. 정말 고쳐졌는지 직접 확인하세요.",
         )
-    return (
-        f"❌ {len(failed)}개가 실패했어요",
-        f"시나리오 {len(passed) + len(failed)}개 중 {len(passed)}개 통과{failed_text}{known_text}",
-    )
+    return f"❌ {len(failed)}개 실패 {passed_text}{known_text}", f"실패 분류: {kinds_text}"
 
 
 def by_type(scenarios: list[Scenario]) -> list[tuple[str, list[Scenario]]]:
@@ -337,7 +338,7 @@ def make_summary(folder: Path, test_outcome: str, report_url: str) -> str:
     planned = read_planned_count(folder)
     if not scenarios and not planned:
         return (
-            "## ⚠️ 테스트를 시작하지 못했어요\n\n"
+            "## ⚠️ 테스트 시작 실패\n\n"
             "「대상 서버 접속 확인」 단계가 실패했다면 서버가 내려갔거나 접속이 막힌 거예요. "
             "그 단계가 성공했다면 실패한 단계의 로그를 보세요."
         )
@@ -354,7 +355,7 @@ def make_summary(folder: Path, test_outcome: str, report_url: str) -> str:
     title, detail = conclusion(scenarios, planned, test_outcome)
     timed = [result for item in scenarios for result in item.tries] + containers
     took = f" ({run_time(timed)})" if timed else ""
-    lines = [f"## {title}", "", detail + took, ""]
+    lines = [f"## {title}", "", (detail + took).strip(), ""]
     if passed or failed:
         lines += group_table([item for item in scenarios if item.passed or item.failed])
     if passed and title.startswith("✅"):

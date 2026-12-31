@@ -57,3 +57,29 @@ def test_example_03_log_in(api: ToolshopApi):
     with allure.step("2. 로그인한다"):
         response = api.login(user["email"], user["password"])
         expect_status(response, 200, "로그인되어야 해요")
+
+
+@allure.title("EXAMPLE-04 [일부러 실패] 틀린 비밀번호로 로그인한다")
+def test_example_04_wrong_password(api: ToolshopApi):
+    user = new_user()
+    with allure.step("1. 준비: 회원을 만든다"):
+        response = api.register(user)
+        require_status(response, 201, "새 회원이 만들어져야 해요")
+
+    with allure.step("2. 틀린 비밀번호로 로그인한다"):
+        response = api.login(user["email"], "wrong")
+        expect_status(response, 200, "틀린 비밀번호로 로그인한 결과가 달라요")
+
+
+@allure.title("EXAMPLE-05 [일부러 실패] 없는 상품을 조회한다")
+def test_example_05_missing_product(api: ToolshopApi):
+    with allure.step("1. 없는 상품 번호로 조회한다"):
+        response = api.get_product("none")
+        expect_status(response, 200, "없는 상품을 조회한 결과가 달라요")
+
+
+@allure.title("EXAMPLE-06 [일부러 실패] 로그인하지 않고 내 정보를 조회한다")
+def test_example_06_my_info_without_login(api: ToolshopApi):
+    with allure.step("1. 토큰 없이 내 정보를 조회한다"):
+        response = api.get_my_info()
+        expect_status(response, 200, "로그인하지 않고 조회한 결과가 달라요")

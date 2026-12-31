@@ -15,7 +15,7 @@ on:
   workflow_dispatch:
     inputs:
       failure_examples:
-        description: "실패 예시 포함 (일부러 실패하는 연습용 테스트 3개)"
+        description: "실패 예시 포함 (일부러 실패하는 연습용 테스트 6개)"
         type: boolean
         default: false
 
